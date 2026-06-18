@@ -1,6 +1,6 @@
-# [Project name]
+# Shopify Design Agent — nexipets ai
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+AI-powered embedded Shopify app that analyzes your store design, applies changes via natural language, and clones designs from screenshots.
 
 ## Run & Operate
 
@@ -10,27 +10,42 @@ _Replace the heading above with the project's name, and this line with one sente
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - Required env: `DATABASE_URL` — Postgres connection string
+- Required env: `OPENAI_API_KEY`, `SESSION_SECRET`, `SHOPIFY_API_KEY`, `SHOPIFY_API_SECRET`
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
 - API: Express 5
-- DB: PostgreSQL + Drizzle ORM
+- DB: PostgreSQL + Drizzle ORM (`shopify_sessions`, `design_changes` tables)
 - Validation: Zod (`zod/v4`), `drizzle-zod`
 - API codegen: Orval (from OpenAPI spec)
 - Build: esbuild (CJS bundle)
+- AI: OpenAI `gpt-4o` with vision for analyze/clone, JSON mode for structured output
+- Shopify: `@shopify/shopify-api` with OAuth (Partner Dashboard app)
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `lib/api-spec/openapi.yaml` — API contract (source of truth)
+- `lib/db/src/schema/index.ts` — DB schema (shopify_sessions, design_changes)
+- `artifacts/api-server/src/routes/shopify/auth.ts` — Shopify OAuth flow
+- `artifacts/api-server/src/routes/shopify/index.ts` — Shopify themes/files proxy
+- `artifacts/api-server/src/routes/ai/index.ts` — AI analyze/chat/clone/history
+- `artifacts/shopify-design-agent/src/pages/` — Frontend pages (Home, Analyze, Chat, Clone)
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- OAuth-based Shopify integration (Partner Dashboard app, not custom app) — requires SHOPIFY_API_KEY + SHOPIFY_API_SECRET; access tokens stored in `shopify_sessions` DB table keyed by shop domain.
+- All AI routes read `req.session.shop` to look up the stored access token — session is Postgres-backed via `connect-pg-simple`.
+- OpenAPI spec has no query params — all inputs use POST bodies or path params to avoid Orval TS2308 collisions.
+- Clone generates `assets/design-agent-clone.css` in the active Shopify theme via the Admin API.
+- Body parser limit set to 50mb to handle base64 image uploads for clone.
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- **Dashboard**: store connection status, feature overview, recent design change history
+- **Analyze Store**: select theme → AI analyzes design with scored suggestions by category/priority
+- **Design Chat**: natural language prompts that apply changes directly to Shopify theme files
+- **Clone Design**: upload screenshot → AI replicates that design's CSS into the active theme
 
 ## User preferences
 
@@ -38,7 +53,10 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Always run `pnpm --filter @workspace/api-spec run codegen` after editing `openapi.yaml`, then `pnpm run typecheck:libs`.
+- Never add query params to the OpenAPI spec — use POST bodies instead.
+- Session type augmentation lives in `artifacts/api-server/src/types/session.d.ts`.
+- After OAuth, Shopify redirects to `/api/auth/callback` — make sure this URL is registered in the Partner Dashboard.
 
 ## Pointers
 
