@@ -1,22 +1,24 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Shopify Design Agent API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: shopify
+    description: Shopify store operations
+  - name: ai
+    description: AI design agent operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +26,165 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /shopify/status:
+    get:
+      operationId: getShopifyStatus
+      tags: [shopify]
+      summary: Get Shopify connection status (shop resolved from session)
+      responses:
+        "200":
+          description: Status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShopifyStatus"
+
+  /shopify/themes:
+    get:
+      operationId: listThemes
+      tags: [shopify]
+      summary: List all themes in the connected store
+      responses:
+        "200":
+          description: Themes list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ShopifyTheme"
+
+  /shopify/themes/{themeId}/files:
+    get:
+      operationId: listThemeFiles
+      tags: [shopify]
+      summary: List files in a theme
+      parameters:
+        - name: themeId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Theme files
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ThemeFile"
+
+  /shopify/file:
+    post:
+      operationId: getThemeFile
+      tags: [shopify]
+      summary: Get the content of a theme file
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThemeFileRequest"
+      responses:
+        "200":
+          description: File content
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThemeFileContent"
+
+    put:
+      operationId: updateThemeFile
+      tags: [shopify]
+      summary: Update a theme file
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThemeFileUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThemeFileContent"
+
+  /ai/analyze:
+    post:
+      operationId: analyzeDesign
+      tags: [ai]
+      summary: Analyze store design and return improvement suggestions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnalyzeInput"
+      responses:
+        "200":
+          description: Design analysis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DesignAnalysis"
+
+  /ai/chat:
+    post:
+      operationId: designChat
+      tags: [ai]
+      summary: Send a design prompt and apply changes to the theme
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatInput"
+      responses:
+        "200":
+          description: Chat response with changes applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChatResponse"
+
+  /ai/clone:
+    post:
+      operationId: cloneDesign
+      tags: [ai]
+      summary: Clone a design from an uploaded image into the theme
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CloneInput"
+      responses:
+        "200":
+          description: Clone result with changes applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CloneResult"
+
+  /ai/history:
+    get:
+      operationId: getChatHistory
+      tags: [ai]
+      summary: Get design change history for the connected shop
+      responses:
+        "200":
+          description: History
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChangeRecord"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +192,206 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    ShopifyStatus:
+      type: object
+      properties:
+        connected:
+          type: boolean
+        shop:
+          type: ["string", "null"]
+        shopName:
+          type: ["string", "null"]
+        requiresAuth:
+          type: boolean
+        authUrl:
+          type: ["string", "null"]
+      required: [connected, requiresAuth]
+
+    ShopifyTheme:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        role:
+          type: string
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required: [id, name, role]
+
+    ThemeFile:
+      type: object
+      properties:
+        key:
+          type: string
+        size:
+          type: integer
+        updatedAt:
+          type: string
+      required: [key]
+
+    ThemeFileRequest:
+      type: object
+      properties:
+        themeId:
+          type: string
+        key:
+          type: string
+      required: [themeId, key]
+
+    ThemeFileContent:
+      type: object
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+      required: [key, value]
+
+    ThemeFileUpdate:
+      type: object
+      properties:
+        themeId:
+          type: string
+        key:
+          type: string
+        value:
+          type: string
+      required: [themeId, key, value]
+
+    AnalyzeInput:
+      type: object
+      properties:
+        themeId:
+          type: ["string", "null"]
+        screenshotUrl:
+          type: ["string", "null"]
+      required: []
+
+    DesignSuggestion:
+      type: object
+      properties:
+        category:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        priority:
+          type: string
+        fileKey:
+          type: ["string", "null"]
+        suggestedChange:
+          type: ["string", "null"]
+      required: [category, title, description, priority]
+
+    DesignAnalysis:
+      type: object
+      properties:
+        summary:
+          type: string
+        suggestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/DesignSuggestion"
+        overallScore:
+          type: integer
+      required: [summary, suggestions, overallScore]
+
+    ChatMessage:
+      type: object
+      properties:
+        role:
+          type: string
+        content:
+          type: string
+      required: [role, content]
+
+    ChatInput:
+      type: object
+      properties:
+        themeId:
+          type: ["string", "null"]
+        prompt:
+          type: string
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChatMessage"
+      required: [prompt]
+
+    AppliedChange:
+      type: object
+      properties:
+        fileKey:
+          type: string
+        description:
+          type: string
+        applied:
+          type: boolean
+      required: [fileKey, description, applied]
+
+    ChatResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        changesApplied:
+          type: array
+          items:
+            $ref: "#/components/schemas/AppliedChange"
+        requiresManualAction:
+          type: boolean
+        manualInstructions:
+          type: ["string", "null"]
+      required: [message, changesApplied, requiresManualAction]
+
+    CloneInput:
+      type: object
+      properties:
+        themeId:
+          type: ["string", "null"]
+        imageBase64:
+          type: string
+        imageUrl:
+          type: ["string", "null"]
+        targetSection:
+          type: ["string", "null"]
+      required: [imageBase64]
+
+    CloneResult:
+      type: object
+      properties:
+        analysis:
+          type: string
+        changesApplied:
+          type: array
+          items:
+            $ref: "#/components/schemas/AppliedChange"
+        cssGenerated:
+          type: ["string", "null"]
+      required: [analysis, changesApplied]
+
+    ChangeRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        shop:
+          type: string
+        prompt:
+          type: string
+        response:
+          type: string
+        changesApplied:
+          type: integer
+        createdAt:
+          type: string
+        type:
+          type: string
+      required: [id, shop, prompt, response, changesApplied, createdAt, type]
